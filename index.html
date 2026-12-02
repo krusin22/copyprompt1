@@ -1,1414 +1,608 @@
 <!DOCTYPE html>
-<html lang="th" class="light">
+<html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>คลังข้อความสำหรับนักเรียน | ระบบแจกข้อความและลิงก์ในห้องเรียน</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans Thai"', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'monospace'],
-                    }
-                }
-            }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คลังข้อความสำหรับนักเรียน | CopyPrompt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+            mono: ['Fira Code', 'monospace'],
+          }
         }
-    </script>
-    <!-- Google Fonts: Noto Sans Thai & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- QRCode.js for Classroom Projection -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <style>
-        body {
-            font-family: 'Noto Sans Thai', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-        /* Custom smooth scrollbar */
-        ::-webkit-scrollbar {
-            width: 7px;
-            height: 7px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.45);
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(100, 116, 139, 0.7);
-        }
-        @keyframes popIn {
-            0% { transform: scale(0.95); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .animate-pop {
-            animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-    </style>
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+    .mono-text { font-family: 'Fira Code', monospace; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-200">
 
-    <!-- Top Navigation Bar -->
-    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-700/80 shadow-xs">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3">
-            <!-- Brand & Classroom Title -->
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
-                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 dark:text-white truncate">คลังข้อความสำหรับนักเรียน</h1>
-                        <span id="teacher-mode-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0">
-                            โหมดคุณครู
-                        </span>
-                    </div>
-                    <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                        <span id="sync-text" class="truncate">กำลังเชื่อมต่อห้องเรียน...</span>
-                    </div>
-                </div>
-            </div>
+  <script>
+    // ==========================================
+    // วาง Web App URL จาก Google Apps Script ตรงนี้
+    // ==========================================
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxGYB6IEpDLOnELNDYYCgRqsxPl_x2VDJclqlDm-uN0VXtezV9CMaN4DmH2vn1wxHGx/exec";
+  </script>
 
-            <!-- Action Controls -->
-            <div class="flex items-center gap-2 shrink-0">
-                <!-- Share QR Button (Always accessible so teacher/students can share screen) -->
-                <button onclick="openClassroomShareModal()" class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition-colors" title="แชร์ QR Code ขึ้นจอให้นักเรียนสแกน">
-                    <i data-lucide="qr-code" class="w-4 h-4"></i>
-                    <span class="hidden md:inline">แชร์ให้นักเรียน (QR)</span>
-                </button>
-
-                <!-- Teacher Mode Toggle Button -->
-                <button id="teacher-toggle-btn" onclick="handleTeacherButtonClick()" class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors border border-slate-200/80 dark:border-slate-600">
-                    <i data-lucide="lock" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
-                    <span>โหมดคุณครู</span>
-                </button>
-
-                <!-- Theme Toggle -->
-                <button onclick="toggleTheme()" class="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 transition-colors" title="สลับโหมดสว่าง / โหมดมืด">
-                    <i data-lucide="moon" class="w-4 h-4 sm:w-5 sm:h-5 dark:hidden"></i>
-                    <i data-lucide="sun" class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block text-amber-400"></i>
-                </button>
-            </div>
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow">
+          📋
         </div>
-    </header>
-
-    <!-- Main Container -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
-
-        <!-- Teacher Control Panel (Visible ONLY when Teacher Mode is Unlocked) -->
-        <section id="teacher-panel" class="hidden animate-pop bg-white dark:bg-slate-800 rounded-3xl shadow-md border-2 border-indigo-500/30 dark:border-indigo-400/30 p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100 dark:border-slate-700">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                        <i data-lucide="pen-tool" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h2 id="form-panel-title" class="font-bold text-base sm:text-lg text-slate-900 dark:text-white">เพิ่มข้อความใหม่ให้นักเรียน</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">เมื่อบันทึกแล้ว ข้อความจะปรากฏบนหน้าจอมือถือของนักเรียนทุกคนทันที</p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="openChangePasscodeModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
-                        <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-                        <span>เปลี่ยนรหัสครู</span>
-                    </button>
-                    <button type="button" onclick="lockTeacherMode()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-colors">
-                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                        <span>ออกจากโหมดครู</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Add / Edit Snippet Form -->
-            <form id="snippet-form" onsubmit="saveSnippet(event)" class="space-y-4">
-                <input type="hidden" id="edit-snippet-id" value="">
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <!-- Title -->
-                    <div class="md:col-span-2">
-                        <label for="snippet-title" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                            หัวข้อเรื่อง / ชื่อใบงาน <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="snippet-title" required maxlength="100"
-                            placeholder="เช่น คำสั่ง Prompt สร้างนิทาน AI, โค้ด Python บทที่ 3, ลิงก์ส่งงาน..."
-                            class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-
-                    <!-- Category -->
-                    <div>
-                        <label for="snippet-category" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                            หมวดหมู่
-                        </label>
-                        <select id="snippet-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="prompt">🤖 คำสั่ง / Prompt</option>
-                            <option value="code">💻 โค้ด (Code)</option>
-                            <option value="link">🔗 ลิงก์ / ใบงาน</option>
-                            <option value="other">📌 อื่นๆ / ข้อความทั่วไป</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Content Textarea -->
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label for="snippet-content" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                            เนื้อหาข้อความให้นักเรียนคัดลอก <span class="text-rose-500">*</span>
-                        </label>
-                        <button type="button" onclick="pasteIntoTeacherInput()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
-                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
-                            <span>วางจากคลิปบอร์ด</span>
-                        </button>
-                    </div>
-                    <textarea id="snippet-content" required rows="5"
-                        placeholder="พิมพ์หรือวางข้อความ คำสั่ง Prompt โค้ดโปรแกรม หรือ URL ลิงก์ ที่ต้องการให้นักเรียนกดคัดลอก..."
-                        class="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm sm:text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                </div>
-
-                <!-- Options & Submit Buttons -->
-                <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
-                    <div class="flex flex-wrap items-center gap-4">
-                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                            <input type="checkbox" id="snippet-pinned" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600">
-                            <span class="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                                <i data-lucide="pin" class="w-3.5 h-3.5 text-amber-500"></i>
-                                ปักหมุดไว้บนสุด
-                            </span>
-                        </label>
-
-                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                            <input type="checkbox" id="snippet-monospace" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600">
-                            <span class="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                                <i data-lucide="code-2" class="w-3.5 h-3.5 text-indigo-500"></i>
-                                แสดงผลแบบฟอนต์โค้ด (Monospace)
-                            </span>
-                        </label>
-                    </div>
-
-                    <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-                        <button type="button" id="cancel-edit-btn" onclick="resetTeacherForm()" class="hidden px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors">
-                            ยกเลิกการแก้ไข
-                        </button>
-                        <button type="button" id="save-snippet-btn" onclick="saveSnippet(event)" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span id="save-btn-label">บันทึกข้อความ</span>
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </section>
-
-        <!-- Student Hero Banner & Quick Guide -->
-        <section class="bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 rounded-3xl p-5 sm:p-7 text-white shadow-lg shadow-indigo-500/15 relative overflow-hidden">
-            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-semibold mb-2.5">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
-                        <span>พร้อมใช้งานทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์</span>
-                    </span>
-                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">เลือกข้อความที่คุณครูเตรียมไว้ แล้วกดปุ่มคัดลอกได้เลย!</h2>
-                    <p class="text-indigo-100 text-xs sm:text-sm mt-1">กดปุ่ม <span class="font-bold text-white underline decoration-amber-300">คัดลอกข้อความ</span> สีน้ำเงินในแต่ละการ์ด จากนั้นนำไปวาง (Paste) ในแอปหรือโปรแกรมที่ต้องการ</p>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <div class="px-4 py-2.5 rounded-2xl bg-white/15 backdrop-blur-xs text-center">
-                        <div id="total-count-badge" class="text-xl sm:text-2xl font-extrabold leading-none">0</div>
-                        <div class="text-[11px] text-indigo-100 mt-1">รายการทั้งหมด</div>
-                    </div>
-                </div>
-            </div>
-            <!-- Decorative circles -->
-            <div class="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 pointer-events-none"></div>
-            <div class="absolute right-24 -top-12 w-32 h-32 rounded-full bg-blue-400/20 pointer-events-none"></div>
-        </section>
-
-        <!-- Search & Category Filter Bar -->
-        <section class="space-y-3">
-            <div class="flex flex-col sm:flex-row gap-3">
-                <!-- Search Input -->
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input type="text" id="search-input" oninput="renderCards()" placeholder="ค้นหาหัวข้อ หรือเนื้อหาข้อความ..."
-                        class="w-full pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm sm:text-base shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                        <i data-lucide="x-circle" class="w-4 h-4"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Category Filter Pills -->
-            <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="category-pills">
-                <button onclick="setCategoryFilter('all')" data-cat="all" class="cat-pill active shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm">
-                    ทั้งหมด
-                </button>
-                <button onclick="setCategoryFilter('prompt')" data-cat="prompt" class="cat-pill shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
-                    🤖 คำสั่ง / Prompt
-                </button>
-                <button onclick="setCategoryFilter('code')" data-cat="code" class="cat-pill shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
-                    💻 โค้ด (Code)
-                </button>
-                <button onclick="setCategoryFilter('link')" data-cat="link" class="cat-pill shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
-                    🔗 ลิงก์ / ใบงาน
-                </button>
-                <button onclick="setCategoryFilter('other')" data-cat="other" class="cat-pill shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
-                    📌 อื่นๆ
-                </button>
-            </div>
-        </section>
-
-        <!-- Cards Grid -->
-        <section id="cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-            <!-- Loading Skeleton -->
-            <div class="col-span-full py-16 text-center text-slate-400">
-                <i data-lucide="loader-2" class="w-8 h-8 mx-auto mb-3 animate-spin text-indigo-500"></i>
-                <p class="text-sm font-medium">กำลังโหลดรายการข้อความของคุณครู...</p>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Footer -->
-    <footer class="border-t border-slate-200/80 dark:border-slate-800 py-5 px-4 text-center text-xs text-slate-400 dark:text-slate-500">
-        คลังข้อความสำหรับนักเรียน • รองรับการใช้งานทุกแพลตฟอร์ม (iOS, Android, Windows, macOS)
-    </footer>
-
-    <!-- Fullscreen / Enlarged Text Reader Modal for Students -->
-    <div id="reader-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/75 backdrop-blur-sm">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 animate-pop overflow-hidden">
-            <!-- Modal Header -->
-            <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <div id="reader-badge-row" class="flex items-center gap-2 mb-1.5"></div>
-                    <h3 id="reader-title" class="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white break-words"></h3>
-                </div>
-                <button onclick="closeReaderModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 shrink-0">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <!-- Modal Body (Scrollable Text) -->
-            <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/70 dark:bg-slate-900/50">
-                <pre id="reader-content" class="whitespace-pre-wrap break-words text-base sm:text-lg leading-relaxed text-slate-800 dark:text-slate-100 select-all"></pre>
-            </div>
-
-            <!-- Modal Footer with Big Copy Button -->
-            <div class="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span id="reader-stats" class="text-xs text-slate-500 dark:text-slate-400"></span>
-                <div class="flex items-center gap-2.5 w-full sm:w-auto">
-                    <a id="reader-open-link-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden flex-1 sm:flex-initial items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-bold text-sm transition-colors">
-                        <i data-lucide="external-link" class="w-4 h-4"></i>
-                        <span>เปิดลิงก์</span>
-                    </a>
-                    <button id="reader-copy-btn" onclick="copyFromReaderModal()" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 py-3.5 px-7 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-base shadow-lg shadow-indigo-500/25 transition-all">
-                        <i data-lucide="copy" class="w-5 h-5"></i>
-                        <span>คัดลอกข้อความ (Copy)</span>
-                    </button>
-                </div>
-            </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg">คลังข้อความสำหรับนักเรียน</h1>
+            <span id="teacherBadge" class="hidden text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-medium">
+              โหมดคุณครู
+            </span>
+          </div>
+          <p id="syncStatus" class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+            <span>พร้อมเชื่อมต่อ Google Sheets</span>
+          </p>
         </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="loadPrompts()" title="รีเฟรชข้อมูลล่าสุด" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+          🔄 อัปเดต
+        </button>
+        <button onclick="openQrModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600/25 transition">
+          📱 แชร์ให้นักเรียน (QR)
+        </button>
+        <button id="teacherToggleBtn" onclick="handleTeacherBtn()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+          🔒 โหมดคุณครู
+        </button>
+        <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition" title="สลับโหมดสี">
+          🌓
+        </button>
+      </div>
     </div>
+  </header>
 
-    <!-- Teacher Passcode Unlock Modal -->
-    <div id="passcode-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 relative animate-pop">
-            <button onclick="closePasscodeModal()" class="absolute right-4 top-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
-                <i data-lucide="x" class="w-5 h-5"></i>
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Teacher Editor Panel -->
+    <section id="teacherPanel" class="hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h2 id="formTitleHeading" class="font-semibold text-base sm:text-lg text-indigo-600 dark:text-indigo-400">➕ เพิ่มข้อความใหม่ให้นักเรียน</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">เมื่อบันทึกแล้ว ข้อมูลจะบันทึกลง Google Sheets และแสดงบนหน้าจอนักเรียนทุกคนทันที</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openChangePassModal()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">
+            🔑 เปลี่ยนรหัสครู
+          </button>
+          <button onclick="logoutTeacher()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25">
+            ออกจากโหมดครู
+          </button>
+        </div>
+      </div>
+
+      <form id="promptForm" onsubmit="savePrompt(event)" class="space-y-4">
+        <input type="hidden" id="editId" value="" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium mb-1">หัวข้อเรื่อง / ชื่อใบงาน <span class="text-rose-500">*</span></label>
+            <input id="inputTitle" type="text" required placeholder="เช่น สร้างรูปภาพชุดไทย หรือ โค้ดพื้นฐาน Python"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">หมวดหมู่</label>
+            <select id="inputCategory"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+              <option value="คำสั่ง / Prompt">💬 คำสั่ง / Prompt</option>
+              <option value="โค้ด (Code)">💻 โค้ด (Code)</option>
+              <option value="ลิงก์ / ใบงาน">🔗 ลิงก์ / ใบงาน</option>
+              <option value="อื่นๆ">📌 อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium">เนื้อหาข้อความให้นักเรียนคัดลอก <span class="text-rose-500">*</span></label>
+            <button type="button" onclick="pasteFromClipboard()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+              📋 วางจากคลิปบอร์ด
             </button>
-
-            <div class="text-center">
-                <div class="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3">
-                    <i data-lucide="shield-check" class="w-7 h-7"></i>
-                </div>
-                <h3 class="font-extrabold text-lg text-slate-900 dark:text-white">เข้าสู่โหมดคุณครู</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    กรอกรหัสผ่านสำหรับคุณครูเพื่อเพิ่ม แก้ไข หรือลบข้อความ
-                </p>
-
-                <form onsubmit="verifyTeacherPasscode(event)" class="mt-5 space-y-3">
-                    <input type="password" id="teacher-passcode-input" inputmode="numeric" placeholder="กรอกรหัสผ่าน..."
-                        class="w-full text-center font-mono text-xl font-bold tracking-widest py-3 px-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <button type="submit" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition-all">
-                        ยืนยันรหัสผ่าน
-                    </button>
-                </form>
-            </div>
+          </div>
+          <textarea id="inputContent" rows="5" required placeholder="วางข้อความ คำสั่ง Prompt หรือโค้ดที่ต้องการให้นักเรียนคัดลอก..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"></textarea>
         </div>
-    </div>
 
-    <!-- Change Teacher Passcode Modal -->
-    <div id="change-passcode-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 relative animate-pop">
-            <button onclick="closeChangePasscodeModal()" class="absolute right-4 top-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
-                <i data-lucide="x" class="w-5 h-5"></i>
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+          <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="inputPinned" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>📌 ปักหมุดไว้บนสุด</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="inputMonospace" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>💻 แสดงผลแบบฟอนต์โค้ด (Monospace)</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">
+              ยกเลิกแก้ไข
             </button>
-
-            <div class="text-center">
-                <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3">
-                    <i data-lucide="key-round" class="w-6 h-6"></i>
-                </div>
-                <h3 class="font-bold text-lg text-slate-900 dark:text-white">เปลี่ยนรหัสผ่านคุณครู</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ตั้งรหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร) เพื่อป้องกันนักเรียนแก้ไขข้อความ</p>
-
-                <form onsubmit="updateTeacherPasscode(event)" class="mt-5 space-y-3">
-                    <input type="text" id="new-teacher-passcode" maxlength="20" required placeholder="รหัสผ่านใหม่..."
-                        class="w-full text-center font-mono text-lg font-bold tracking-wider py-3 px-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <button type="submit" id="save-new-pass-btn" class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-500/20 transition-colors">
-                        บันทึกรหัสผ่านใหม่
-                    </button>
-                </form>
-            </div>
+            <button type="submit" id="submitBtn" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow transition flex items-center gap-2">
+              <span>💾 บันทึกข้อความ</span>
+            </button>
+          </div>
         </div>
+      </form>
+    </section>
+
+    <!-- Student Hero Banner -->
+    <section class="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-6 shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div>
+        <span class="inline-block text-xs px-2.5 py-1 rounded-full bg-white/15 mb-2">✨ พร้อมใช้งานทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์</span>
+        <h2 class="text-xl sm:text-2xl font-bold">เลือกข้อความที่คุณครูเตรียมไว้ แล้วกดปุ่มคัดลอกได้เลย!</h2>
+        <p class="text-xs sm:text-sm text-indigo-100 mt-1">กดปุ่ม <b>คัดลอกข้อความ</b> สีน้ำเงินในแต่ละการ์ด จากนั้นนำไปวาง (Paste) ในแอปหรือโปรแกรมที่ต้องการ</p>
+      </div>
+      <div class="bg-white/15 backdrop-blur rounded-2xl px-5 py-3 text-center shrink-0 self-end sm:self-center">
+        <div id="totalCount" class="text-2xl font-bold">0</div>
+        <div class="text-xs text-indigo-100">รายการทั้งหมด</div>
+      </div>
+    </section>
+
+    <!-- Search & Filter -->
+    <section class="space-y-3">
+      <div class="relative">
+        <input id="searchInput" type="text" oninput="renderPrompts()" placeholder="🔍 ค้นหาหัวข้อ หรือเนื้อหาข้อความ..."
+          class="w-full pl-4 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm shadow-sm" />
+      </div>
+      <div id="categoryTabs" class="flex flex-wrap gap-2">
+        <button onclick="setCategory('ทั้งหมด')" data-cat="ทั้งหมด" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 text-white">ทั้งหมด</button>
+        <button onclick="setCategory('คำสั่ง / Prompt')" data-cat="คำสั่ง / Prompt" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">💬 คำสั่ง / Prompt</button>
+        <button onclick="setCategory('โค้ด (Code)')" data-cat="โค้ด (Code)" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">💻 โค้ด (Code)</button>
+        <button onclick="setCategory('ลิงก์ / ใบงาน')" data-cat="ลิงก์ / ใบงาน" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">🔗 ลิงก์ / ใบงาน</button>
+        <button onclick="setCategory('อื่นๆ')" data-cat="อื่นๆ" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">📌 อื่นๆ</button>
+      </div>
+    </section>
+
+    <!-- Cards Container -->
+    <section id="cardsContainer" class="grid grid-cols-1 gap-4"></section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl"></div>
+
+  <!-- Password Modal -->
+  <div id="passModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="font-bold text-lg">🔐 เข้าสู่โหมดคุณครู</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">กรอกรหัสผ่านคุณครูเพื่อเพิ่ม แก้ไข หรือลบข้อความ</p>
+      <input id="passInput" type="password" placeholder="กรอกรหัสผ่าน..." onkeydown="if(event.key==='Enter') verifyTeacherPass()"
+        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('passModal')" class="px-4 py-2 rounded-xl text-sm bg-slate-200 dark:bg-slate-800">ยกเลิก</button>
+        <button onclick="verifyTeacherPass()" class="px-4 py-2 rounded-xl text-sm bg-indigo-600 text-white font-medium">ยืนยัน</button>
+      </div>
     </div>
+  </div>
 
-    <!-- Classroom QR Code & Link Share Modal -->
-    <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 relative animate-pop text-center">
-            <button onclick="closeClassroomShareModal()" class="absolute right-4 top-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
-                <i data-lucide="x" class="w-5 h-5"></i>
-            </button>
+  <!-- Change Password Modal -->
+  <div id="changePassModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="font-bold text-lg">🔑 เปลี่ยนรหัสผ่านโหมดคุณครู</h3>
+      <input id="newPassInput" type="password" placeholder="กรอกรหัสผ่านใหม่..."
+        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('changePassModal')" class="px-4 py-2 rounded-xl text-sm bg-slate-200 dark:bg-slate-800">ยกเลิก</button>
+        <button onclick="saveNewPass()" class="px-4 py-2 rounded-xl text-sm bg-indigo-600 text-white font-medium">บันทึกรหัสใหม่</button>
+      </div>
+    </div>
+  </div>
 
-            <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="qr-code" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-extrabold text-xl text-slate-900 dark:text-white">สแกน QR Code เพื่อเข้าคัดลอกข้อความ</h3>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">คุณครูสามารถฉายหน้าจอนี้ขึ้นโปรเจกเตอร์ให้นักเรียนใช้กล้องมือถือสแกนได้ทันที</p>
+  <!-- Fullscreen View Modal -->
+  <div id="viewModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 id="viewModalTitle" class="font-bold text-lg"></h3>
+        <button onclick="closeModal('viewModal')" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
+      </div>
+      <pre id="viewModalContent" class="whitespace-pre-wrap break-words text-sm bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-y-auto flex-1"></pre>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('viewModal')" class="px-4 py-2 rounded-xl text-sm bg-slate-200 dark:bg-slate-800">ปิดหน้าต่าง</button>
+        <button id="viewModalCopyBtn" class="px-4 py-2 rounded-xl text-sm bg-indigo-600 text-white font-medium">📋 คัดลอกข้อความนี้</button>
+      </div>
+    </div>
+  </div>
 
-            <!-- Crisp White Container for QR Code -->
-            <div class="my-5 p-4 bg-white rounded-2xl inline-flex items-center justify-center shadow-inner border border-slate-200">
-                <div id="classroom-qrcode"></div>
-            </div>
+  <!-- QR Share Modal -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-4 text-center shadow-2xl">
+      <h3 class="font-bold text-lg">📱 สแกนเพื่อเปิดหน้าเว็บ</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">ให้นักเรียนสแกน QR Code นี้เพื่อเข้าใช้งานคลังข้อความทันที</p>
+      <div id="qrcode" class="flex justify-center bg-white p-4 rounded-xl mx-auto w-fit"></div>
+      <p id="shareUrlText" class="text-xs text-slate-400 break-all"></p>
+      <div class="flex justify-center gap-2">
+        <button onclick="copyShareUrl()" class="px-4 py-2 rounded-xl text-sm bg-indigo-600 text-white font-medium">คัดลอกลิงก์</button>
+        <button onclick="closeModal('qrModal')" class="px-4 py-2 rounded-xl text-sm bg-slate-200 dark:bg-slate-800">ปิด</button>
+      </div>
+    </div>
+  </div>
 
-            <!-- Copyable URL Box -->
-            <div class="flex items-center gap-2 p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                <input type="text" id="share-url-input" readonly class="flex-1 bg-transparent text-xs font-mono text-slate-600 dark:text-slate-300 px-2 focus:outline-none">
-                <button onclick="copyShareUrl()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors flex items-center gap-1.5">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>คัดลอกลิงก์</span>
+  <script>
+    let allPrompts = [];
+    let currentCategory = 'ทั้งหมด';
+    let isTeacher = sessionStorage.getItem('cp_teacher') === '1';
+
+    // Theme init
+    if (localStorage.getItem('cp_theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('cp_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    function getTeacherPass() {
+      return localStorage.getItem('cp_teacher_pass') || '22082000';
+    }
+
+    function updateTeacherUI() {
+      const panel = document.getElementById('teacherPanel');
+      const badge = document.getElementById('teacherBadge');
+      const btn = document.getElementById('teacherToggleBtn');
+      if (isTeacher) {
+        panel.classList.remove('hidden');
+        badge.classList.remove('hidden');
+        btn.textContent = '🔓 โหมดคุณครู (เปิดอยู่)';
+      } else {
+        panel.classList.add('hidden');
+        badge.classList.add('hidden');
+        btn.textContent = '🔒 โหมดคุณครู';
+      }
+      renderPrompts();
+    }
+
+    function handleTeacherBtn() {
+      if (isTeacher) {
+        document.getElementById('teacherPanel').scrollIntoView({ behavior: 'smooth' });
+      } else {
+        document.getElementById('passInput').value = '';
+        document.getElementById('passModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('passInput').focus(), 100);
+      }
+    }
+
+    function verifyTeacherPass() {
+      const val = document.getElementById('passInput').value;
+      if (val === getTeacherPass()) {
+        isTeacher = true;
+        sessionStorage.setItem('cp_teacher', '1');
+        closeModal('passModal');
+        updateTeacherUI();
+        showToast('✅ เข้าสู่โหมดคุณครูเรียบร้อย');
+      } else {
+        showToast('❌ รหัสผ่านไม่ถูกต้อง');
+      }
+    }
+
+    function logoutTeacher() {
+      isTeacher = false;
+      sessionStorage.removeItem('cp_teacher');
+      resetForm();
+      updateTeacherUI();
+      showToast('ออกจากโหมดคุณครูแล้ว');
+    }
+
+    function openChangePassModal() {
+      document.getElementById('newPassInput').value = '';
+      document.getElementById('changePassModal').classList.remove('hidden');
+    }
+
+    function saveNewPass() {
+      const np = document.getElementById('newPassInput').value.trim();
+      if (!np) return showToast('กรุณากรอกรหัสผ่านใหม่');
+      localStorage.setItem('cp_teacher_pass', np);
+      closeModal('changePassModal');
+      showToast('✅ เปลี่ยนรหัสผ่านเรียบร้อย');
+    }
+
+    function setSyncStatus(text, colorClass = 'bg-emerald-500') {
+      document.getElementById('syncStatus').innerHTML = `
+        <span class="w-2 h-2 rounded-full ${colorClass} inline-block"></span>
+        <span>${text}</span>
+      `;
+    }
+
+    async function loadPrompts() {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('วาง_URL')) {
+        setSyncStatus('ยังไม่ได้ใส่ลิงก์ Apps Script', 'bg-amber-500');
+        return;
+      }
+
+      setSyncStatus('กำลังโหลดข้อมูลจาก Google Sheets...', 'bg-amber-400 animate-pulse');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL);
+        const json = await res.json();
+        if (json.status === 'success') {
+          allPrompts = json.data || [];
+          setSyncStatus('ซิงก์กับ Google Sheets ล่าสุดแล้ว', 'bg-emerald-500');
+          renderPrompts();
+        } else {
+          setSyncStatus('โหลดข้อมูลไม่สำเร็จ: ' + json.message, 'bg-rose-500');
+        }
+      } catch (err) {
+        setSyncStatus('เชื่อมต่อ Google Sheets ไม่ได้', 'bg-rose-500');
+        console.error(err);
+      }
+    }
+
+    async function savePrompt(e) {
+      e.preventDefault();
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('วาง_URL')) {
+        alert('กรุณานำ Web App URL จาก Google Apps Script มาวางในตัวแปร APPS_SCRIPT_URL ก่อนครับ');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitBtn');
+      const editId = document.getElementById('editId').value;
+      const payload = {
+        action: editId ? 'edit' : 'add',
+        id: editId || String(Date.now()),
+        title: document.getElementById('inputTitle').value.trim(),
+        category: document.getElementById('inputCategory').value,
+        content: document.getElementById('inputContent').value,
+        pinned: document.getElementById('inputPinned').checked,
+        monospace: document.getElementById('inputMonospace').checked
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>⏳ กำลังบันทึกลง Google Sheets...</span>';
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+
+        if (result.status === 'success') {
+          showToast(editId ? '✅ แก้ไขข้อความเรียบร้อย' : '✅ บันทึกลง Google Sheets เรียบร้อย');
+          resetForm();
+          await loadPrompts();
+        } else {
+          showToast('❌ บันทึกไม่สำเร็จ: ' + result.message);
+        }
+      } catch (err) {
+        showToast('❌ เกิดข้อผิดพลาดในการเชื่อมต่อ');
+        console.error(err);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>💾 บันทึกข้อความ</span>';
+      }
+    }
+
+    async function deletePrompt(id) {
+      if (!confirm('ต้องการลบข้อความนี้ออกจาก Google Sheets ใช่หรือไม่?')) return;
+      setSyncStatus('กำลังลบข้อมูล...', 'bg-amber-400 animate-pulse');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id: String(id) })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+          showToast('🗑️ ลบข้อความเรียบร้อย');
+          await loadPrompts();
+        }
+      } catch (err) {
+        showToast('❌ ลบไม่สำเร็จ');
+      }
+    }
+
+    async function togglePin(id) {
+      setSyncStatus('กำลังอัปเดตสถานะปักหมุด...', 'bg-amber-400 animate-pulse');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'togglePin', id: String(id) })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+          showToast('📌 อัปเดตการปักหมุดแล้ว');
+          await loadPrompts();
+        }
+      } catch (err) {
+        showToast('❌ อัปเดตไม่สำเร็จ');
+      }
+    }
+
+    function startEdit(id) {
+      const item = allPrompts.find(p => String(p.id) === String(id));
+      if (!item) return;
+      document.getElementById('editId').value = item.id;
+      document.getElementById('inputTitle').value = item.title;
+      document.getElementById('inputCategory').value = item.category;
+      document.getElementById('inputContent').value = item.content;
+      document.getElementById('inputPinned').checked = item.pinned === true || item.pinned === 'TRUE';
+      document.getElementById('inputMonospace').checked = item.monospace === true || item.monospace === 'TRUE';
+      document.getElementById('formTitleHeading').textContent = '✏️ แก้ไขข้อความ';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('teacherPanel').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      document.getElementById('promptForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('formTitleHeading').textContent = '➕ เพิ่มข้อความใหม่ให้นักเรียน';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function setCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = 'cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 text-white';
+        } else {
+          btn.className = 'cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800';
+        }
+      });
+      renderPrompts();
+    }
+
+    function renderPrompts() {
+      const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+      const container = document.getElementById('cardsContainer');
+
+      let filtered = allPrompts.filter(item => {
+        const matchCat = currentCategory === 'ทั้งหมด' || item.category === currentCategory;
+        const matchText = !keyword ||
+          String(item.title).toLowerCase().includes(keyword) ||
+          String(item.content).toLowerCase().includes(keyword);
+        return matchCat && matchText;
+      });
+
+      filtered.sort((a, b) => {
+        const pinA = (a.pinned === true || a.pinned === 'TRUE') ? 1 : 0;
+        const pinB = (b.pinned === true || b.pinned === 'TRUE') ? 1 : 0;
+        if (pinB !== pinA) return pinB - pinA;
+        return Number(b.id) - Number(a.id);
+      });
+
+      document.getElementById('totalCount').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400">
+            ยังไม่มีข้อความในหมวดหมู่นี้
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isPinned = item.pinned === true || item.pinned === 'TRUE';
+        const isMono = item.monospace === true || item.monospace === 'TRUE';
+        return `
+          <article class="bg-white dark:bg-slate-900 border ${isPinned ? 'border-amber-400/70' : 'border-slate-200 dark:border-slate-800'} rounded-2xl p-5 shadow-sm hover:shadow-md transition space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${isPinned ? '<span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium">📌 ปักหมุด</span>' : ''}
+                  <span class="text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium">${escapeHtml(item.category)}</span>
+                </div>
+                <h3 class="font-bold text-base sm:text-lg">${escapeHtml(item.title)}</h3>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick="openViewModal('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                  🔍 ขยายดู
                 </button>
+                <button onclick="copyPromptText('${item.id}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
+                  📋 คัดลอกข้อความ
+                </button>
+              </div>
             </div>
-        </div>
-    </div>
 
-    <!-- Hidden Fallback Textarea for Cross-Platform Copy -->
-    <textarea id="clipboard-fallback-helper" class="fixed -left-[9999px] top-0 opacity-0" aria-hidden="true"></textarea>
-
-    <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-5 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Firebase & Application Logic -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Initialize Lucide icons
-        lucide.createIcons();
-
-        // App State
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let isCloudReady = false;
-        let snippets = [];
-        let activeCategory = 'all';
-        let activeReaderItem = null;
-        let teacherPasscode = '22082000';
-        let isTeacherUnlocked = sessionStorage.getItem('classroom_teacher_unlocked') === 'true';
-
-        // Local Storage Keys (Used as automatic fallback when offline or standalone)
-        const LOCAL_SNIPPETS_KEY = 'classroom_copy_board_snippets_v1';
-        const LOCAL_PASSCODE_KEY = 'classroom_copy_board_passcode_v1';
-
-        // Firebase Configuration from Environment
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'classroom-copy-board';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-
-        // Category Metadata
-        const CATEGORY_META = {
-            prompt: {
-                label: 'คำสั่ง / Prompt',
-                icon: 'bot',
-                badgeClass: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200/70 dark:border-purple-800/50'
-            },
-            code: {
-                label: 'โค้ด (Code)',
-                icon: 'code-2',
-                badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/50'
-            },
-            link: {
-                label: 'ลิงก์ / ใบงาน',
-                icon: 'link',
-                badgeClass: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 border-sky-200/70 dark:border-sky-800/50'
-            },
-            other: {
-                label: 'อื่นๆ',
-                icon: 'file-text',
-                badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-600'
-            }
-        };
-
-        // Starter Sample Snippets (Created only if Firestore collection is completely empty on first launch)
-        const STARTER_SAMPLES = [
-            {
-                title: 'ตัวอย่างที่ 1: คำสั่ง Prompt สำหรับช่วยสรุปบทเรียน',
-                category: 'prompt',
-                content: 'ช่วยสรุปเนื้อหาเรื่อง [ใส่ชื่อเรื่องที่เรียน] ให้เข้าใจง่ายสำหรับนักเรียน แบ่งเป็นหัวข้อย่อย 5 ข้อ พร้อมยกตัวอย่างประกอบในชีวิตประจำวัน',
-                pinned: true,
-                monospace: false
-            },
-            {
-                title: 'ตัวอย่างที่ 2: โค้ด Python พื้นฐาน (รับค่าและแสดงผล)',
-                category: 'code',
-                content: 'name = input("กรุณากรอกชื่อของคุณ: ")\nscore = int(input("กรอกคะแนนสอบ (0-100): "))\n\nif score >= 50:\n    print(f"ยินดีด้วยคุณ {name} คุณสอบผ่าน!")\nelse:\n    print(f"พยายามอีกนิดนะคุณ {name}")',
-                pinned: false,
-                monospace: true
-            },
-            {
-                title: 'ตัวอย่างที่ 3: ลิงก์ส่งงาน / แบบทดสอบออนไลน์',
-                category: 'link',
-                content: 'https://forms.google.com',
-                pinned: false,
-                monospace: false
-            }
-        ];
-
-        // Load Local Fallback Data
-        function loadFromLocalFallback(seedIfEmpty = true) {
-            const savedPass = localStorage.getItem(LOCAL_PASSCODE_KEY);
-            if (savedPass) {
-                teacherPasscode = savedPass;
-            }
-
-            try {
-                const raw = localStorage.getItem(LOCAL_SNIPPETS_KEY);
-                if (raw !== null) {
-                    const parsed = JSON.parse(raw);
-                    snippets = Array.isArray(parsed) ? sortSnippetsList(parsed) : [];
-                } else if (seedIfEmpty) {
-                    const now = Date.now();
-                    snippets = STARTER_SAMPLES.map((sample, idx) => ({
-                        id: 'local_' + (now - idx * 1000) + '_' + Math.random().toString(36).slice(2, 7),
-                        ...sample,
-                        createdAtMs: now - idx * 1000,
-                        updatedAtMs: now - idx * 1000
-                    }));
-                    saveToLocalFallback();
-                } else {
-                    snippets = [];
-                }
-            } catch (err) {
-                console.error('Local fallback read error:', err);
-                snippets = [];
-            }
-
-            document.getElementById('total-count-badge').textContent = snippets.length;
-            renderCards();
-        }
-
-        function saveToLocalFallback() {
-            try {
-                snippets = sortSnippetsList(snippets);
-                localStorage.setItem(LOCAL_SNIPPETS_KEY, JSON.stringify(snippets));
-                document.getElementById('total-count-badge').textContent = snippets.length;
-                renderCards();
-            } catch (err) {
-                console.error('Local fallback write error:', err);
-                showToast('พื้นที่จัดเก็บในเบราว์เซอร์เต็ม ไม่สามารถบันทึกได้', 'error');
-            }
-        }
-
-        function sortSnippetsList(items) {
-            return [...items].sort((a, b) => {
-                if (Boolean(a.pinned) !== Boolean(b.pinned)) {
-                    return a.pinned ? -1 : 1;
-                }
-                const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAtMs || 0);
-                const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAtMs || 0);
-                return timeB - timeA;
-            });
-        }
-
-        // Cross-tab sync when using local fallback
-        window.addEventListener('storage', (e) => {
-            if (!isCloudReady && (e.key === LOCAL_SNIPPETS_KEY || e.key === LOCAL_PASSCODE_KEY)) {
-                loadFromLocalFallback(false);
-            }
-        });
-
-        // Initialize Firebase & Auth with Seamless Fallback
-        async function initFirebase() {
-            if (!firebaseConfig) {
-                isCloudReady = false;
-                setSyncStatus('local', 'พร้อมใช้งาน (โหมดบันทึกในเครื่อง)');
-                loadFromLocalFallback(true);
-                return;
-            }
-
-            // Timeout guard in case network/Firestore hangs
-            const connectionTimeout = setTimeout(() => {
-                if (!isCloudReady) {
-                    setSyncStatus('local', 'พร้อมใช้งาน (โหมดออฟไลน์ในเครื่อง)');
-                    loadFromLocalFallback(true);
-                }
-            }, 4500);
-
-            try {
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                // RULE 3: Authenticate before any Firestore operations
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                onAuthStateChanged(auth, async (user) => {
-                    if (user) {
-                        clearTimeout(connectionTimeout);
-                        currentUser = user;
-                        isCloudReady = true;
-                        setSyncStatus('online', 'ซิงค์ห้องเรียนแบบเรียลไทม์แล้ว');
-                        subscribeToSettings();
-                        await seedStarterDataIfNeeded();
-                        subscribeToSnippets();
-                    }
-                });
-            } catch (error) {
-                clearTimeout(connectionTimeout);
-                console.warn('Cloud sync unavailable, switching to local storage mode:', error);
-                isCloudReady = false;
-                setSyncStatus('local', 'พร้อมใช้งาน (โหมดบันทึกในเครื่อง)');
-                loadFromLocalFallback(true);
-            }
-        }
-
-        // Seed starter samples only once if database has never been initialized
-        async function seedStarterDataIfNeeded() {
-            if (!isCloudReady || !currentUser || !db) return;
-            try {
-                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_config', 'settings');
-                const settingsSnap = await getDoc(settingsRef);
-
-                if (!settingsSnap.exists()) {
-                    const snippetsCol = collection(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets');
-                    const existingDocs = await getDocs(snippetsCol);
-
-                    if (existingDocs.empty) {
-                        for (let i = 0; i < STARTER_SAMPLES.length; i++) {
-                            const sample = STARTER_SAMPLES[i];
-                            await addDoc(snippetsCol, {
-                                ...sample,
-                                orderIndex: i,
-                                createdAt: serverTimestamp(),
-                                updatedAt: serverTimestamp()
-                            });
-                        }
-                    }
-
-                    await setDoc(settingsRef, {
-                        teacherPasscode: '22082000',
-                        seeded: true,
-                        updatedAt: serverTimestamp()
-                    }, { merge: true });
-                }
-            } catch (err) {
-                console.warn('Seed check fallback triggered:', err);
-                isCloudReady = false;
-                setSyncStatus('local', 'พร้อมใช้งาน (โหมดบันทึกในเครื่อง)');
-                loadFromLocalFallback(true);
-            }
-        }
-
-        // Subscribe to Teacher Passcode Settings
-        function subscribeToSettings() {
-            if (!isCloudReady || !currentUser || !db) return;
-            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_config', 'settings');
-            onSnapshot(settingsRef, (docSnap) => {
-                if (docSnap.exists() && docSnap.data().teacherPasscode) {
-                    teacherPasscode = String(docSnap.data().teacherPasscode);
-                }
-            }, (error) => {
-                console.warn('Settings snapshot fallback:', error);
-            });
-        }
-
-        // Subscribe to Real-Time Classroom Snippets (RULE 1 & RULE 2 compliant)
-        function subscribeToSnippets() {
-            if (!isCloudReady || !currentUser || !db) return;
-            const snippetsCol = collection(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets');
-
-            onSnapshot(snippetsCol, (snapshot) => {
-                const items = [];
-                snapshot.forEach((docSnap) => {
-                    items.push({ id: docSnap.id, ...docSnap.data() });
-                });
-
-                snippets = sortSnippetsList(items);
-                document.getElementById('total-count-badge').textContent = snippets.length;
-                renderCards();
-
-                // Update reader modal if currently open
-                if (activeReaderItem) {
-                    const updated = snippets.find(s => s.id === activeReaderItem.id);
-                    if (updated) {
-                        openReaderModal(updated.id);
-                    }
-                }
-            }, (error) => {
-                console.warn('Snippets snapshot error, falling back to local mode:', error);
-                isCloudReady = false;
-                setSyncStatus('local', 'พร้อมใช้งาน (โหมดบันทึกในเครื่อง)');
-                loadFromLocalFallback(true);
-            });
-        }
-
-        // Render Student / Teacher Cards
-        window.renderCards = function() {
-            const container = document.getElementById('cards-container');
-            const searchInput = document.getElementById('search-input');
-            const query = searchInput.value.trim().toLowerCase();
-
-            // Toggle clear search button
-            const clearBtn = document.getElementById('clear-search-btn');
-            if (query.length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearBtn.classList.add('hidden');
-            }
-
-            // Filter snippets
-            const filtered = snippets.filter((item) => {
-                const matchCategory = activeCategory === 'all' || item.category === activeCategory;
-                const matchSearch = !query ||
-                    (item.title && item.title.toLowerCase().includes(query)) ||
-                    (item.content && item.content.toLowerCase().includes(query));
-                return matchCategory && matchSearch;
-            });
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="col-span-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 p-10 sm:p-14 text-center">
-                        <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-700/70 text-slate-400 flex items-center justify-center mx-auto mb-4">
-                            <i data-lucide="inbox" class="w-8 h-8"></i>
-                        </div>
-                        <h3 class="font-bold text-lg text-slate-800 dark:text-white">ไม่พบรายการข้อความ</h3>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                            ${query || activeCategory !== 'all'
-                                ? 'ลองเปลี่ยนคำค้นหา หรือกดเลือกหมวดหมู่ "ทั้งหมด" เพื่อดูรายการทั้งหมดที่คุณครูเตรียมไว้'
-                                : 'ยังไม่มีข้อความในห้องเรียนขณะนี้ คุณครูสามารถกดปุ่ม "โหมดคุณครู" ด้านบนเพื่อเพิ่มข้อความได้ทันที'}
-                        </p>
-                    </div>
-                `;
-                lucide.createIcons();
-                return;
-            }
-
-            container.innerHTML = filtered.map((item) => {
-                const meta = CATEGORY_META[item.category] || CATEGORY_META.other;
-                const isUrl = /^https?:\/\/\S+$/i.test((item.content || '').trim());
-                const contentFontClass = item.monospace ? 'font-mono text-xs sm:text-sm' : 'font-sans text-sm sm:text-base';
-
-                return `
-                    <article class="group bg-white dark:bg-slate-800 rounded-3xl border ${item.pinned ? 'border-amber-300 dark:border-amber-600/70 ring-2 ring-amber-400/15' : 'border-slate-200/90 dark:border-slate-700/90'} shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
-                        <div class="p-5 sm:p-6 flex-1 flex flex-col">
-                            <!-- Top Badges & Teacher Quick Actions -->
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    ${item.pinned ? `
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                                            <i data-lucide="pin" class="w-3 h-3 fill-current"></i>
-                                            <span>ปักหมุด</span>
-                                        </span>
-                                    ` : ''}
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold ${meta.badgeClass}">
-                                        <i data-lucide="${meta.icon}" class="w-3 h-3"></i>
-                                        <span>${meta.label}</span>
-                                    </span>
-                                </div>
-
-                                <!-- Teacher Controls (Only shown when Teacher Mode is unlocked) -->
-                                ${isTeacherUnlocked ? `
-                                    <div class="flex items-center gap-1 shrink-0">
-                                        <button onclick="togglePinSnippet('${item.id}', ${!item.pinned})" class="p-2 rounded-xl ${item.pinned ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'} hover:opacity-80 transition-opacity" title="${item.pinned ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'}">
-                                            <i data-lucide="pin" class="w-4 h-4"></i>
-                                        </button>
-                                        <button onclick="startEditSnippet('${item.id}')" class="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" title="แก้ไขข้อความ">
-                                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                                        </button>
-                                        <button onclick="deleteSnippet('${item.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors" title="ลบข้อความ">
-                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                        </button>
-                                    </div>
-                                ` : ''}
-                            </div>
-
-                            <!-- Card Title -->
-                            <h3 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-snug mb-3">
-                                ${escapeHtml(item.title)}
-                            </h3>
-
-                            <!-- Text Preview Box -->
-                            <div onclick="openReaderModal('${item.id}')" title="แตะเพื่อขยายอ่านเต็มจอ" class="cursor-pointer relative flex-1 p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors">
-                                <pre class="${contentFontClass} whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200 line-clamp-5 leading-relaxed">${escapeHtml(item.content)}</pre>
-                            </div>
-                        </div>
-
-                        <!-- Student Action Footer -->
-                        <div class="px-5 pb-5 sm:px-6 sm:pb-6 pt-1 flex items-center gap-2.5">
-                            <button id="copy-btn-${item.id}" onclick="copySnippetText('${item.id}')" class="flex-1 flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-md shadow-indigo-500/20 transition-all">
-                                <i data-lucide="copy" class="w-5 h-5"></i>
-                                <span>คัดลอกข้อความ (Copy)</span>
-                            </button>
-
-                            <button onclick="openReaderModal('${item.id}')" class="p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors shrink-0" title="เปิดดูเต็มจอ / ขยายข้อความ">
-                                <i data-lucide="maximize-2" class="w-5 h-5"></i>
-                            </button>
-
-                            ${isUrl ? `
-                                <a href="${escapeHtml(item.content.trim())}" target="_blank" rel="noopener noreferrer" class="p-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/40 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-300 transition-colors shrink-0" title="เปิดลิงก์ในแท็บใหม่">
-                                    <i data-lucide="external-link" class="w-5 h-5"></i>
-                                </a>
-                            ` : ''}
-                        </div>
-                    </article>
-                `;
-            }).join('');
-
-            lucide.createIcons();
-        };
-
-        // Cross-Platform Reliable Clipboard Copy (Works on iOS Safari, Android Chrome, WebViews, Desktop)
-        async function copyTextCrossPlatform(text) {
-            // Try modern Clipboard API first
-            if (navigator.clipboard && window.isSecureContext) {
-                try {
-                    await navigator.clipboard.writeText(text);
-                    return true;
-                } catch (err) {
-                    // Fallback below if blocked by iframe/permissions
-                }
-            }
-
-            // Fallback using hidden textarea + document.execCommand('copy')
-            try {
-                const helper = document.getElementById('clipboard-fallback-helper');
-                helper.value = text;
-                helper.removeAttribute('readonly');
-                helper.focus();
-                helper.select();
-                helper.setSelectionRange(0, helper.value.length); // Crucial for iOS
-                const success = document.execCommand('copy');
-                helper.blur();
-                return success;
-            } catch (err) {
-                console.error('Clipboard copy failed:', err);
-                return false;
-            }
-        }
-
-        // Copy Snippet from Card with Visual Feedback
-        window.copySnippetText = async function(id) {
-            const item = snippets.find(s => s.id === id);
-            if (!item) return;
-
-            const copied = await copyTextCrossPlatform(item.content);
-            if (copied) {
-                showToast(`คัดลอก "${item.title}" เรียบร้อยแล้ว!`, 'success');
-
-                // Instant visual button transformation
-                const btn = document.getElementById(`copy-btn-${id}`);
-                if (btn) {
-                    btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/20');
-                    btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700', 'shadow-emerald-500/25');
-                    btn.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>คัดลอกแล้ว! (Copied)</span>`;
-                    lucide.createIcons();
-
-                    setTimeout(() => {
-                        const currentBtn = document.getElementById(`copy-btn-${id}`);
-                        if (currentBtn) {
-                            currentBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700', 'shadow-emerald-500/25');
-                            currentBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/20');
-                            currentBtn.innerHTML = `<i data-lucide="copy" class="w-5 h-5"></i><span>คัดลอกข้อความ (Copy)</span>`;
-                            lucide.createIcons();
-                        }
-                    }, 2200);
-                }
-            } else {
-                showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดขยายข้อความแล้วคัดลอกเอง', 'error');
-            }
-        };
-
-        // Fullscreen Reader Modal Functions
-        window.openReaderModal = function(id) {
-            const item = snippets.find(s => s.id === id);
-            if (!item) return;
-            activeReaderItem = item;
-
-            const meta = CATEGORY_META[item.category] || CATEGORY_META.other;
-            const badgeRow = document.getElementById('reader-badge-row');
-            badgeRow.innerHTML = `
-                ${item.pinned ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-bold"><i data-lucide="pin" class="w-3 h-3"></i>ปักหมุด</span>` : ''}
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-xs font-semibold ${meta.badgeClass}">
-                    <i data-lucide="${meta.icon}" class="w-3 h-3"></i>
-                    <span>${meta.label}</span>
-                </span>
-            `;
-
-            document.getElementById('reader-title').textContent = item.title;
-            const contentEl = document.getElementById('reader-content');
-            contentEl.textContent = item.content;
-            contentEl.className = `whitespace-pre-wrap break-words text-base sm:text-lg leading-relaxed text-slate-800 dark:text-slate-100 select-all ${item.monospace ? 'font-mono' : 'font-sans'}`;
-
-            const charCount = item.content.length;
-            const lineCount = item.content.split('\n').length;
-            document.getElementById('reader-stats').textContent = `${charCount} ตัวอักษร • ${lineCount} บรรทัด`;
-
-            // Show "Open Link" button if content is a single URL
-            const linkBtn = document.getElementById('reader-open-link-btn');
-            const trimmed = item.content.trim();
-            if (/^https?:\/\/\S+$/i.test(trimmed)) {
-                linkBtn.href = trimmed;
-                linkBtn.classList.remove('hidden');
-                linkBtn.classList.add('flex');
-            } else {
-                linkBtn.classList.add('hidden');
-                linkBtn.classList.remove('flex');
-            }
-
-            // Reset modal copy button state
-            const modalCopyBtn = document.getElementById('reader-copy-btn');
-            modalCopyBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
-            modalCopyBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
-            modalCopyBtn.innerHTML = `<i data-lucide="copy" class="w-5 h-5"></i><span>คัดลอกข้อความ (Copy)</span>`;
-
-            const modal = document.getElementById('reader-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            lucide.createIcons();
-        };
-
-        window.closeReaderModal = function() {
-            activeReaderItem = null;
-            const modal = document.getElementById('reader-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.copyFromReaderModal = async function() {
-            if (!activeReaderItem) return;
-            const copied = await copyTextCrossPlatform(activeReaderItem.content);
-            if (copied) {
-                showToast('คัดลอกข้อความเรียบร้อยแล้ว!', 'success');
-                const btn = document.getElementById('reader-copy-btn');
-                btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
-                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
-                btn.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>คัดลอกแล้ว! (Copied)</span>`;
-                lucide.createIcons();
-            }
-        };
-
-        // Category Filter & Search Helpers
-        window.setCategoryFilter = function(cat) {
-            activeCategory = cat;
-            document.querySelectorAll('.cat-pill').forEach((btn) => {
-                if (btn.dataset.cat === cat) {
-                    btn.className = 'cat-pill active shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm';
-                } else {
-                    btn.className = 'cat-pill shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700';
-                }
-            });
-            renderCards();
-        };
-
-        window.clearSearch = function() {
-            document.getElementById('search-input').value = '';
-            renderCards();
-        };
-
-        // Teacher Mode Unlock / Lock Flow
-        function syncTeacherModeUI() {
-            const panel = document.getElementById('teacher-panel');
-            const badge = document.getElementById('teacher-mode-badge');
-            const toggleBtn = document.getElementById('teacher-toggle-btn');
-
-            if (isTeacherUnlocked) {
-                panel.classList.remove('hidden');
-                badge.classList.remove('hidden');
-                toggleBtn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4 text-emerald-500"></i><span>โหมดคุณครู</span>`;
-            } else {
-                panel.classList.add('hidden');
-                badge.classList.add('hidden');
-                toggleBtn.innerHTML = `<i data-lucide="lock" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i><span>โหมดคุณครู</span>`;
-                resetTeacherForm();
-            }
-            lucide.createIcons();
-            renderCards();
-        }
-
-        window.handleTeacherButtonClick = function() {
-            if (isTeacherUnlocked) {
-                const panel = document.getElementById('teacher-panel');
-                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                const modal = document.getElementById('passcode-modal');
-                const input = document.getElementById('teacher-passcode-input');
-                input.value = '';
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => input.focus(), 60);
-            }
-        };
-
-        window.closePasscodeModal = function() {
-            const modal = document.getElementById('passcode-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.verifyTeacherPasscode = function(e) {
-            e.preventDefault();
-            const input = document.getElementById('teacher-passcode-input');
-            const val = input.value.trim();
-
-            if (val === teacherPasscode) {
-                isTeacherUnlocked = true;
-                sessionStorage.setItem('classroom_teacher_unlocked', 'true');
-                closePasscodeModal();
-                syncTeacherModeUI();
-                showToast('เข้าสู่โหมดคุณครูเรียบร้อยแล้ว', 'success');
-            } else {
-                showToast('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
-                input.value = '';
-                input.focus();
-            }
-        };
-
-        window.lockTeacherMode = function() {
-            isTeacherUnlocked = false;
-            sessionStorage.removeItem('classroom_teacher_unlocked');
-            syncTeacherModeUI();
-            showToast('ออกจากโหมดคุณครูแล้ว (โหมดนักเรียน)', 'info');
-        };
-
-        // Change Teacher Passcode
-        window.openChangePasscodeModal = function() {
-            if (!isTeacherUnlocked) return;
-            const modal = document.getElementById('change-passcode-modal');
-            const input = document.getElementById('new-teacher-passcode');
-            input.value = teacherPasscode;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => {
-                input.focus();
-                input.select();
-            }, 60);
-        };
-
-        window.closeChangePasscodeModal = function() {
-            const modal = document.getElementById('change-passcode-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.updateTeacherPasscode = async function(e) {
-            if (e) e.preventDefault();
-            if (!isTeacherUnlocked) return;
-
-            const input = document.getElementById('new-teacher-passcode');
-            const newPass = input.value.trim();
-            if (newPass.length < 4) {
-                showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร', 'error');
-                return;
-            }
-
-            const btn = document.getElementById('save-new-pass-btn');
-            btn.disabled = true;
-            btn.textContent = 'กำลังบันทึก...';
-
-            try {
-                if (isCloudReady && currentUser && db) {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_config', 'settings');
-                    await setDoc(settingsRef, {
-                        teacherPasscode: newPass,
-                        updatedAt: serverTimestamp()
-                    }, { merge: true });
-                } else {
-                    localStorage.setItem(LOCAL_PASSCODE_KEY, newPass);
-                }
-
-                teacherPasscode = newPass;
-                closeChangePasscodeModal();
-                showToast('เปลี่ยนรหัสผ่านคุณครูเรียบร้อยแล้ว!', 'success');
-            } catch (err) {
-                console.warn('Cloud passcode save failed, saving locally:', err);
-                localStorage.setItem(LOCAL_PASSCODE_KEY, newPass);
-                teacherPasscode = newPass;
-                closeChangePasscodeModal();
-                showToast('เปลี่ยนรหัสผ่านคุณครูเรียบร้อยแล้ว!', 'success');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'บันทึกรหัสผ่านใหม่';
-            }
-        };
-
-        // Teacher CRUD Operations (Create, Edit, Pin, Delete) with Cloud + Local Fallback
-        window.saveSnippet = async function(e) {
-            if (e) e.preventDefault();
-            if (!isTeacherUnlocked) {
-                showToast('กรุณาเข้าสู่โหมดคุณครูก่อนบันทึกข้อความ', 'error');
-                handleTeacherButtonClick();
-                return;
-            }
-
-            const editId = document.getElementById('edit-snippet-id').value;
-            const title = document.getElementById('snippet-title').value.trim();
-            const category = document.getElementById('snippet-category').value;
-            const content = document.getElementById('snippet-content').value;
-            const pinned = document.getElementById('snippet-pinned').checked;
-            const monospace = document.getElementById('snippet-monospace').checked;
-
-            if (!title) {
-                showToast('กรุณากรอกหัวข้อเรื่อง / ชื่อใบงาน', 'error');
-                document.getElementById('snippet-title').focus();
-                return;
-            }
-
-            if (!content.trim()) {
-                showToast('กรุณากรอกเนื้อหาข้อความให้นักเรียนคัดลอก', 'error');
-                document.getElementById('snippet-content').focus();
-                return;
-            }
-
-            const saveBtn = document.getElementById('save-snippet-btn');
-            const saveLabel = document.getElementById('save-btn-label');
-            const previousLabel = saveLabel.textContent;
-            saveBtn.disabled = true;
-            saveLabel.textContent = 'กำลังบันทึก...';
-
-            const saveLocally = () => {
-                const now = Date.now();
-                if (editId) {
-                    const idx = snippets.findIndex(s => s.id === editId);
-                    if (idx !== -1) {
-                        snippets[idx] = {
-                            ...snippets[idx],
-                            title,
-                            category,
-                            content,
-                            pinned,
-                            monospace,
-                            updatedAtMs: now
-                        };
-                    }
-                } else {
-                    snippets.unshift({
-                        id: 'local_' + now + '_' + Math.random().toString(36).slice(2, 7),
-                        title,
-                        category,
-                        content,
-                        pinned,
-                        monospace,
-                        createdAtMs: now,
-                        updatedAtMs: now
-                    });
-                }
-                saveToLocalFallback();
-            };
-
-            try {
-                if (isCloudReady && currentUser && db) {
-                    if (editId && !editId.startsWith('local_')) {
-                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets', editId);
-                        await updateDoc(docRef, {
-                            title,
-                            category,
-                            content,
-                            pinned,
-                            monospace,
-                            updatedAt: serverTimestamp()
-                        });
-                    } else {
-                        const snippetsCol = collection(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets');
-                        await addDoc(snippetsCol, {
-                            title,
-                            category,
-                            content,
-                            pinned,
-                            monospace,
-                            createdAt: serverTimestamp(),
-                            updatedAt: serverTimestamp()
-                        });
-                    }
-                } else {
-                    saveLocally();
-                }
-
-                showToast(editId ? 'อัปเดตข้อความให้นักเรียนเรียบร้อยแล้ว!' : 'บันทึกข้อความใหม่เรียบร้อยแล้ว!', 'success');
-                resetTeacherForm();
-            } catch (err) {
-                console.warn('Cloud save failed, falling back to local storage:', err);
-                isCloudReady = false;
-                setSyncStatus('local', 'พร้อมใช้งาน (โหมดบันทึกในเครื่อง)');
-                saveLocally();
-                showToast(editId ? 'อัปเดตข้อความเรียบร้อยแล้ว!' : 'บันทึกข้อความเรียบร้อยแล้ว!', 'success');
-                resetTeacherForm();
-            } finally {
-                saveBtn.disabled = false;
-                if (document.getElementById('save-btn-label').textContent === 'กำลังบันทึก...') {
-                    saveLabel.textContent = previousLabel;
-                }
-            }
-        };
-
-        window.startEditSnippet = function(id) {
-            if (!isTeacherUnlocked) return;
-            const item = snippets.find(s => s.id === id);
-            if (!item) return;
-
-            document.getElementById('edit-snippet-id').value = item.id;
-            document.getElementById('snippet-title').value = item.title || '';
-            document.getElementById('snippet-category').value = item.category || 'other';
-            document.getElementById('snippet-content').value = item.content || '';
-            document.getElementById('snippet-pinned').checked = Boolean(item.pinned);
-            document.getElementById('snippet-monospace').checked = Boolean(item.monospace);
-
-            document.getElementById('form-panel-title').textContent = 'แก้ไขข้อความ';
-            document.getElementById('save-btn-label').textContent = 'บันทึกการแก้ไข';
-            document.getElementById('cancel-edit-btn').classList.remove('hidden');
-
-            document.getElementById('teacher-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            document.getElementById('snippet-title').focus();
-        };
-
-        window.resetTeacherForm = function() {
-            document.getElementById('snippet-form').reset();
-            document.getElementById('edit-snippet-id').value = '';
-            document.getElementById('form-panel-title').textContent = 'เพิ่มข้อความใหม่ให้นักเรียน';
-            document.getElementById('save-btn-label').textContent = 'บันทึกข้อความ';
-            document.getElementById('cancel-edit-btn').classList.add('hidden');
-        };
-
-        window.togglePinSnippet = async function(id, newPinnedState) {
-            if (!isTeacherUnlocked) return;
-
-            const toggleLocally = () => {
-                const idx = snippets.findIndex(s => s.id === id);
-                if (idx !== -1) {
-                    snippets[idx].pinned = newPinnedState;
-                    snippets[idx].updatedAtMs = Date.now();
-                    saveToLocalFallback();
-                }
-            };
-
-            try {
-                if (isCloudReady && currentUser && db && !id.startsWith('local_')) {
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets', id);
-                    await updateDoc(docRef, {
-                        pinned: newPinnedState,
-                        updatedAt: serverTimestamp()
-                    });
-                } else {
-                    toggleLocally();
-                }
-                showToast(newPinnedState ? 'ปักหมุดไว้บนสุดแล้ว' : 'ยกเลิกการปักหมุดแล้ว', 'info');
-            } catch (err) {
-                console.warn('Cloud pin failed, using local fallback:', err);
-                toggleLocally();
-                showToast(newPinnedState ? 'ปักหมุดไว้บนสุดแล้ว' : 'ยกเลิกการปักหมุดแล้ว', 'info');
-            }
-        };
-
-        window.deleteSnippet = async function(id) {
-            if (!isTeacherUnlocked) return;
-
-            const deleteLocally = () => {
-                snippets = snippets.filter(s => s.id !== id);
-                saveToLocalFallback();
-            };
-
-            try {
-                if (isCloudReady && currentUser && db && !id.startsWith('local_')) {
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'classroom_snippets', id);
-                    await deleteDoc(docRef);
-                } else {
-                    deleteLocally();
-                }
-                if (document.getElementById('edit-snippet-id').value === id) {
-                    resetTeacherForm();
-                }
-                showToast('ลบข้อความเรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.warn('Cloud delete failed, using local fallback:', err);
-                deleteLocally();
-                if (document.getElementById('edit-snippet-id').value === id) {
-                    resetTeacherForm();
-                }
-                showToast('ลบข้อความเรียบร้อยแล้ว', 'success');
-            }
-        };
-
-        window.pasteIntoTeacherInput = async function() {
-            try {
-                if (navigator.clipboard && navigator.clipboard.readText) {
-                    const text = await navigator.clipboard.readText();
-                    if (text) {
-                        document.getElementById('snippet-content').value = text;
-                        showToast('วางข้อความจากคลิปบอร์ดแล้ว', 'success');
-                        return;
-                    }
-                }
-                showToast('กรุณากด Ctrl+V หรือแตะค้างที่ช่องพิมพ์เพื่อวางข้อความ', 'info');
-            } catch (err) {
-                showToast('กรุณากด Ctrl+V หรือแตะค้างที่ช่องพิมพ์เพื่อวางข้อความ', 'info');
-            }
-        };
-
-        // Classroom QR Code & Link Share Modal
-        window.openClassroomShareModal = function() {
-            const currentUrl = window.location.href;
-            document.getElementById('share-url-input').value = currentUrl;
-
-            const qrContainer = document.getElementById('classroom-qrcode');
-            qrContainer.innerHTML = '';
-
-            try {
-                new QRCode(qrContainer, {
-                    text: currentUrl,
-                    width: 210,
-                    height: 210,
-                    colorDark: '#0f172a',
-                    colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.M
-                });
-            } catch (err) {
-                console.error('QR generation error:', err);
-            }
-
-            const modal = document.getElementById('share-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        };
-
-        window.closeClassroomShareModal = function() {
-            const modal = document.getElementById('share-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.copyShareUrl = async function() {
-            const url = document.getElementById('share-url-input').value;
-            const copied = await copyTextCrossPlatform(url);
-            if (copied) {
-                showToast('คัดลอกลิงก์ห้องเรียนเรียบร้อยแล้ว!', 'success');
-            }
-        };
-
-        // Theme Toggle (Light / Dark)
-        window.toggleTheme = function() {
-            const html = document.documentElement;
-            if (html.classList.contains('dark')) {
-                html.classList.remove('dark');
-                localStorage.setItem('classroom_theme', 'light');
-            } else {
-                html.classList.add('dark');
-                localStorage.setItem('classroom_theme', 'dark');
-            }
-        };
-
-        function initTheme() {
-            const saved = localStorage.getItem('classroom_theme');
-            if (saved === 'dark') {
-                document.documentElement.classList.add('dark');
-            }
-        }
-
-        // Sync Indicator Helper
-        function setSyncStatus(state, text) {
-            const dot = document.getElementById('sync-dot');
-            const label = document.getElementById('sync-text');
-            label.textContent = text;
-
-            if (state === 'online') {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-            } else if (state === 'local') {
-                dot.className = 'w-2 h-2 rounded-full bg-sky-500';
-            } else if (state === 'error') {
-                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-            } else {
-                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-            }
-        }
-
-        // Toast Notification Helper
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-
-            const styles = {
-                success: 'bg-emerald-600 text-white shadow-emerald-600/25',
-                error: 'bg-rose-600 text-white shadow-rose-600/25',
-                info: 'bg-slate-800 dark:bg-slate-700 text-white shadow-slate-900/25'
-            };
-
-            const icons = {
-                success: 'check-circle-2',
-                error: 'alert-circle',
-                info: 'info'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold animate-pop ${styles[type] || styles.info}`;
-            toast.innerHTML = `<i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
-
-            container.appendChild(toast);
-            lucide.createIcons();
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(8px)';
-                toast.style.transition = 'all 0.25s ease';
-                setTimeout(() => toast.remove(), 250);
-            }, 2800);
-        }
-
-        // HTML Escaping Utility
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        // Close modals on Escape key
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeReaderModal();
-                closePasscodeModal();
-                closeChangePasscodeModal();
-                closeClassroomShareModal();
-            }
-        });
-
-        // Boot Application
-        window.addEventListener('DOMContentLoaded', () => {
-            initTheme();
-            syncTeacherModeUI();
-            initFirebase();
-        });
-    </script>
+            <pre class="${isMono ? 'mono-text' : ''} whitespace-pre-wrap break-words text-xs sm:text-sm bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 max-h-40 overflow-y-auto text-slate-700 dark:text-slate-300">${escapeHtml(item.content)}</pre>
+
+            ${isTeacher ? `
+              <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <button onclick="togglePin('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20">
+                  ${isPinned ? 'เลิกปักหมุด' : '📌 ปักหมุด'}
+                </button>
+                <button onclick="startEdit('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20">
+                  ✏️ แก้ไข
+                </button>
+                <button onclick="deletePrompt('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20">
+                  🗑️ ลบ
+                </button>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function copyPromptText(id) {
+      const item = allPrompts.find(p => String(p.id) === String(id));
+      if (!item) return;
+      navigator.clipboard.writeText(item.content).then(() => {
+        showToast('✅ คัดลอก "' + item.title + '" ลงคลิปบอร์ดแล้ว!');
+      });
+    }
+
+    function openViewModal(id) {
+      const item = allPrompts.find(p => String(p.id) === String(id));
+      if (!item) return;
+      document.getElementById('viewModalTitle').textContent = item.title;
+      document.getElementById('viewModalContent').textContent = item.content;
+      document.getElementById('viewModalCopyBtn').onclick = () => copyPromptText(id);
+      document.getElementById('viewModal').classList.remove('hidden');
+    }
+
+    function openQrModal() {
+      const url = window.location.href;
+      document.getElementById('shareUrlText').textContent = url;
+      const qrBox = document.getElementById('qrcode');
+      qrBox.innerHTML = '';
+      new QRCode(qrBox, { text: url, width: 180, height: 180 });
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    function copyShareUrl() {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        showToast('✅ คัดลอกลิงก์หน้าเว็บแล้ว');
+      });
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        document.getElementById('inputContent').value = text;
+        showToast('📋 วางข้อความจากคลิปบอร์ดแล้ว');
+      } catch (e) {
+        showToast('เบราว์เซอร์ไม่อนุญาตให้วางอัตโนมัติ กรุณากด Ctrl+V');
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Init
+    updateTeacherUI();
+    loadPrompts();
+  </script>
 </body>
 </html>
